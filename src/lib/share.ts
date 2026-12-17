@@ -1,11 +1,15 @@
 import { normalizeShoot } from './shoot';
-import type { Shoot } from './types';
+import type { CastMember, Scene, Shoot } from './types';
 
 /**
  * A shared sheet is encoded into the URL fragment. The fragment is never sent
  * to a server, so a share link works without a backend or an account.
+ *
+ * Non-essential fields (regenerated IDs, edit timestamps) are stripped before
+ * encoding so the resulting fragment stays short enough to copy and read
+ * comfortably on a phone.
  */
-const PREFIX = 's1.';
+const PREFIX = 'c.';
 const MAX_ENCODED_LENGTH = 120_000;
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -26,10 +30,30 @@ function base64ToBytes(binary: string): Uint8Array {
   return bytes;
 }
 
+/** Removes fields that are regenerated on import, keeping the URL small. */
+function stripForShare(shoot: Shoot): {
+  title: string;
+  date: string;
+  location: string;
+  callTime: string;
+  scenes: Omit<Scene, 'id'>[];
+  cast: Omit<CastMember, 'id'>[];
+} {
+  return {
+    title: shoot.title,
+    date: shoot.date,
+    location: shoot.location,
+    callTime: shoot.callTime,
+    scenes: shoot.scenes.map(({ id, ...scene }) => scene),
+    cast: shoot.cast.map(({ id, ...member }) => member),
+  };
+}
+
 export function encodeShare(shoot: Shoot): string {
   const clean = normalizeShoot(shoot);
   if (!clean) throw new Error('Nothing to share.');
-  const bytes = new TextEncoder().encode(JSON.stringify(clean));
+  const stripped = stripForShare(clean);
+  const bytes = new TextEncoder().encode(JSON.stringify(stripped));
   const base64 = bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   return `${PREFIX}${base64}`;
 }
@@ -51,8 +75,8 @@ export function buildShareUrl(shoot: Shoot, baseUrl: string): string {
   return `${baseUrl.split('#')[0]}#${encodeShare(shoot)}`;
 }
 
-/** Reads `#s1....` from a location hash. Returns null when absent or invalid. */
+/** Reads `#c....` from a location hash. Returns null when absent or invalid. */
 export function readShareHash(hash: string): Shoot | null {
-  const match = /^#(s1\.[A-Za-z0-9_-]+)$/.exec(hash);
+  const match = /^#(c\.[A-Za-z0-9_-]+)$/.exec(hash);
   return match ? decodeShare(match[1]) : null;
 }

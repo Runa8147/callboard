@@ -22,8 +22,8 @@ function plural(count: number, singular: string, pluralForm = `${singular}s`): s
 export default function App() {
   const [stored] = useState<Shoot | null>(() => readStoredShoot());
   const [initialShare] = useState<Shoot | null>(() => readShareHash(window.location.hash));
-  const [shoot, setShoot] = useState<Shoot>(() => stored ?? sampleShoot());
-  const [isSample, setIsSample] = useState(() => stored === null && initialShare === null);
+  const [shoot, setShoot] = useState<Shoot>(() => stored ?? emptyShoot());
+  const [isSample, setIsSample] = useState(false);
   const [shared, setShared] = useState<Shoot | null>(initialShare);
   const [mode, setMode] = useState<Mode>('sheet');
   const [shareOpen, setShareOpen] = useState(false);

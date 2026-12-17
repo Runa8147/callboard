@@ -7,22 +7,12 @@ import { emptyShoot, sampleShoot } from './lib/shoot';
 import { writeStoredShoot } from './lib/storage';
 
 describe('Callboard app', () => {
-  it('opens on a time-ordered sample call sheet', () => {
+  it('opens on a blank call sheet', () => {
     render(<App />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'The Long Way Home' })).toBeInTheDocument();
-    expect(screen.getByText('General call')).toBeInTheDocument();
-    expect(screen.getByText('7:30')).toBeInTheDocument();
-    expect(screen.getByText('Sample shoot.')).toBeInTheDocument();
-
-    const rows = screen.getAllByRole('listitem');
-    expect(rows).toHaveLength(7);
-    expect(rows[0]).toHaveTextContent('7:45');
-    expect(rows[0]).toHaveTextContent('Maya Chen');
-    expect(rows[1]).toHaveTextContent('8:15');
-    expect(rows[1]).toHaveTextContent('Scene 01');
-    expect(rows[6]).toHaveTextContent('1:45');
-    expect(rows[6]).toHaveTextContent('Maya leaves the house for good');
+    expect(screen.getByRole('heading', { level: 1, name: 'Nothing called yet.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /open the editor/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /load a sample shoot/i })).toBeInTheDocument();
   });
 
   it('adds a scene in the editor and shows it in the right place in time', async () => {
@@ -32,18 +22,17 @@ describe('Callboard app', () => {
     await user.click(screen.getAllByRole('button', { name: /^edit$/i })[0]);
     expect(screen.getByRole('heading', { name: 'Edit the sheet' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /add scene/i }));
-    await user.type(screen.getByLabelText('scene 05 description'), 'The rooftop call');
-    fireEvent.change(screen.getByLabelText('scene 05 shoot time'), { target: { value: '10:15' } });
+    await user.click(screen.getByRole('button', { name: /add the first scene/i }));
+    await user.type(screen.getByLabelText('scene 01 description'), 'The rooftop call');
+    fireEvent.change(screen.getByLabelText('scene 01 shoot time'), { target: { value: '10:15' } });
 
     await user.click(screen.getByRole('button', { name: /view the call sheet/i }));
 
     const rows = screen.getAllByRole('listitem').map((row) => row.textContent ?? '');
-    const rooftop = rows.findIndex((text) => text.includes('The rooftop call'));
-    expect(rooftop).toBe(4);
-    expect(rows[rooftop]).toContain('10:15');
-    expect(rows[rooftop - 1]).toContain('The letter arrives');
-    expect(rows[rooftop + 1]).toContain('Kitchen argument');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain('10:15');
+    expect(rows[0]).toContain('The rooftop call');
+    expect(rows[0]).toContain('Scene 01');
   });
 
   it('builds a share link and closes the dialog with Escape', async () => {
@@ -55,9 +44,10 @@ describe('Callboard app', () => {
     expect(dialog).toBeInTheDocument();
 
     const link = screen.getByLabelText('Share link') as HTMLInputElement;
-    expect(link.value).toContain('#s1.');
+    expect(link.value).toContain('#c.');
     expect(link.value.startsWith(window.location.origin)).toBe(true);
-    expect(screen.queryByText(/Missing title/)).not.toBeInTheDocument();
+    // Blank sheet warns about missing header details — that's expected.
+    expect(screen.getByText(/Missing title/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^copy$/i }));
     expect(screen.getByRole('button', { name: /copied/i })).toBeInTheDocument();
@@ -76,7 +66,7 @@ describe('Callboard app', () => {
     expect(warning).toHaveTextContent('Missing title, date, location and general call.');
     expect(warning).toHaveTextContent('Untitled shoot');
     // The link is still available — this is a nudge, not a block.
-    expect((screen.getByLabelText('Share link') as HTMLInputElement).value).toContain('#s1.');
+    expect((screen.getByLabelText('Share link') as HTMLInputElement).value).toContain('#c.');
   });
 
   it('parses freeform notes on-device, shows the rows before adding, then adds them', async () => {
@@ -111,8 +101,8 @@ describe('Callboard app', () => {
     const sheetRows = screen.getAllByRole('listitem').map((row) => row.textContent ?? '');
     expect(sheetRows.some((text) => text.includes('Nadia') && text.includes('6:15'))).toBe(true);
     expect(sheetRows.some((text) => text.includes('kitchen argument'))).toBe(true);
-    // New scene numbers 01–03 clash with the sample sheet, so they get moved up.
-    expect(sheetRows.some((text) => text.includes('Scene 05') && text.includes('rooftop standoff'))).toBe(true);
+    // Starting blank, no clash: new scenes keep their parsed numbers.
+    expect(sheetRows.some((text) => text.includes('Scene 01') && text.includes('rooftop standoff'))).toBe(true);
   });
 
   it('opens a shared link read-only and copies it into the editor', async () => {
