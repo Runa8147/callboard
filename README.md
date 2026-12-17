@@ -1,0 +1,144 @@
+# First Call
+
+A tiny call sheet for small film crews. Type in the shoot day, scenes and cast — or paste messy notes and let the AI helper sort them out — then share a clean, time-ordered sheet that anyone can open on their phone.
+
+No sign-in, no account, no database. Everything is saved in the browser, and shared links carry the whole sheet in the URL.
+
+**Live app:** [xideways12.github.io/first-call](https://xideways12.github.io/first-call/) — static build, so the AI helper runs with the built-in on-device parser there.
+**With the AI proxy (recommended):** deploy this repo to Netlify (see [Deploy](#deploy)) and add `OPENROUTER_API_KEY`; the same link then uses real AI.
+
+## Screenshots
+
+| Call sheet | Editor | AI helper |
+| --- | --- | --- |
+| ![Call sheet on a phone](screenshots/01-call-sheet-mobile.png) | ![Editor on a phone](screenshots/02-editor-mobile.png) | ![AI helper preview](screenshots/03-ai-helper-mobile.png) |
+
+| Share dialog | Desktop |
+| --- | --- |
+| ![Share dialog](screenshots/04-share-dialog-mobile.png) | ![Call sheet on desktop](screenshots/05-call-sheet-desktop.png) |
+
+## What it does
+
+- **A call sheet that reads at a glance.** Production name, date, location and general call sit on one card; every scene and cast call is merged into one timeline, earliest first, with mono times, black call pills and a single orange accent. Scenes and cast at the same time are ordered scenes-first.
+- **Edit in place.** Add, change and remove scenes and cast; the timeline re-sorts itself, and every change is saved to `localStorage` straight away. Clearing a filled sheet asks for confirmation first.
+- **Opens with a sample.** First visit shows a realistic sample shoot for the upcoming Saturday so the sheet is never empty; `Start blank` clears it.
+- **AI helper.** Paste a scene list or notes in plain text. The helper extracts title, date, location, call time, scenes and cast, shows a preview and only adds rows after you press **Add to sheet**. Existing rows are kept; duplicates are skipped by content; a new scene whose number clashes gets the next free number. There is a deterministic **on-device parser** as fallback, so the feature still works on a purely static host (the preview is clearly badged `On-device`).
+- **Share without a backend.** **Share** packs the sheet into a compressed base64url fragment (`#s1.…`), so the link opens read-only for anyone, with an **Edit a copy** button. There is also Web Share, native copy, and a JSON backup download.
+- **Print / PDF.** A dedicated print stylesheet prints just the sheet — from the call sheet view or straight from the editor — in a clean A4/Times-friendly layout.
+- **Installable PWA.** Installable on Android/desktop and Add-to-Home-Screen on iOS, with an offline app shell via a precaching service worker (`vite-plugin-pwa`), maskable icons and an install button in the Share dialog when the browser offers it.
+- **Swiss/editorial mobile-first UI.** Warm off-white background, white rounded cards, Inter + JetBrains Mono, a single orange accent, floating black pill navigation, 44px tap targets, reduced-motion support, visible focus styles and a layout that scales from 320px phones to desktop.
+
+## Quick start
+
+```bash
+npm install
+cp .env.example .env    # add your OpenRouter key here; never commit .env
+npm run dev             # http://localhost:5173
+```
+
+The Vite dev server mounts the same serverless handler used in production at `/api/ai-parse`, so the AI helper works locally with no extra setup. Without a key it returns `503` and the client falls back to the on-device parser.
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server + local AI proxy + PWA dev service worker |
+| `npm run build` | Type-check and build the production bundle to `dist/` |
+| `npm run preview` | Serve the production build (useful for checking the installed PWA and offline mode) |
+| `npm test` | Vitest + Testing Library suite (45 tests) |
+| `npm run typecheck` | TypeScript, no emit |
+| `npm run icons` | Regenerate PWA icons and the Open Graph image from `scripts/make-icons.mjs` |
+| `npm run shots` | Regenerate `screenshots/*.png` with Playwright (Chromium) |
+
+## AI helper architecture
+
+```
+browser ──POST /api/ai-parse──▶ Netlify Function (or Vite dev middleware in dev)
+                                  │  holds OPENROUTER_API_KEY, never sent to the client
+                                  └──▶ OpenRouter  (free models only, raced, 12s deadline)
+```
+
+- `src/lib/ai.ts` calls our own `/api/ai-parse` with `{ text }`. It never sees or sends an API key.
+- `netlify/functions/ai-parse.ts` is a standard `Request → Response` handler, reused by Vite in dev through `ssrLoadModule`.
+- **Free models only.** Models are raced via `Promise.any` (up to two at once): `OPENROUTER_MODEL` if it is free, plus `z-ai/glm-5.3:free` and `google/gemma-4-26b-a4b-it:free` as fallbacks. Any model ID that doesn't end in `:free` (or is exactly `openrouter/free`) is ignored, even if set in env. Reasoning is capped with `reasoning: { effort: 'low' }`, which cut response time from ~13–18s (timeouts) to ~2–4s for the free reasoning models.
+- **Abuse limits.** Method/body validation, 6000-character input cap, and a best-effort in-memory rate limit of 12 requests/minute per IP.
+- **Never leaks the key.** The key lives only in the server environment (gitignored `.env` locally, Netlify environment variables in production). The client bundle contains no key and error messages are generic; upstream errors are logged server-side without secrets.
+- **Graceful fallback.** If the proxy is missing (GitHub Pages, offline), rate-limited or the model returns nothing usable, `src/lib/parse.ts` parses the notes deterministically on-device and the UI says so.
+- **Privacy.** Notes are sent only for parsing and are not stored by the app or the function.
+
+### Deploy
+
+**Netlify (full app, AI helper enabled):** connect the repo or drag the folder in. `netlify.toml` sets the build command (`npm run build`), publish directory (`dist`), functions directory and the `/api/ai-parse` redirect. Add `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`) in Site configuration → Environment variables. `public/_headers` adds CSP and other security headers.
+
+**GitHub Pages (static, no key needed):** pushing to `main` runs `.github/workflows/deploy.yml` (tests → build → deploy `dist`). On this host `/api/ai-parse` does not exist, so the helper automatically uses the on-device parser. Relative `base: './'` keeps assets, the manifest and the service worker working from a project subpath.
+
+## Testing
+
+```bash
+npm test
+```
+
+45 tests across 7 files:
+
+- `time.test.ts` — 12/24h formatting, validation, sorting, ISO-date formatting without timezone drift, upcoming-Saturday sample date.
+- `shoot.test.ts` — timeline ordering, scene numbering, untrusted-data normalisation, merge/duplicate/renumber logic.
+- `parse.test.ts` — local parser for headers, sections, freeform lines, 12/24h times, several date formats, LLM alias normalisation, JSON extraction.
+- `share.test.ts` — share link round-trip including unicode, damaged/oversized fragment rejection.
+- `ai.test.ts` — client posts to our proxy with no key in headers, falls back on 503/404/empty/HTML, handles aborts.
+- `ai-handler.test.ts` — serverless handler: validation (405/400/413), 503 without key, **paid models rejected**, free-model allowlist, low reasoning, no key leakage, friendly 502 when all models fail.
+- `App.test.tsx` — renders the ordered sample sheet, adds a scene through the editor and checks it lands in the right time slot, builds/copies a share link and closes with Escape, opens shared links read-only and copies them to the editor.
+
+Checked by hand as well: Lighthouse-style PWA install/offline check against `vite preview` (service worker active and controlled, sheet renders offline with the network disabled), AI proxy called end-to-end through the Vite dev middleware with real OpenRouter free models, and the print stylesheet inspected via the generated PDF.
+
+## Design notes
+
+- Mobile-first at 390px with a 320px floor; desktop caps the sheet column at a comfortable reading width and hides the floating bottom pill.
+- The timeline is a single ordered list, so screen readers and keyboard users get the same order as the visual layout; every edit control has a label.
+- Share, Escape-to-close and focus management are implemented in the dialog; toasts use `role="status"`.
+- Icons and the OG card are generated locally by `scripts/make-icons.mjs` (no external image services).
+
+## AI tools used (honest disclosure)
+
+- **Coding agent:** most of the code, tests, copy and these docs were written with **OpenCode** running a coding model (DeepSeek V4.1 Flash) from a product brief, with the UI reference images as design direction. I set the architecture, reviewed output, checked every screenshot, and iterated on the result.
+- **Product AI:** the in-app helper uses **OpenRouter free models only** (`z-ai/glm-5.3:free`, with `google/gemma-4-26b-a4b-it:free` as fallback; free `nvidia/nemotron-3-ultra-550b-a55b:free` was tested while building).
+- **What I fixed by hand after testing:**
+  - Free reasoning models were blowing past a 9s deadline (13–18s) — adding `reasoning: { effort: 'low' }` and racing two models brought real AI responses to ~2–4s.
+  - `parseDateText('2026-02-30')` rolled over to March via JS `Date` and `Lunch is at 13:00` was mis-read as cast (`is` treated as `as`); both were caught by tests and fixed in `src/lib/parse.ts`.
+  - Re-pasting notes after a scene-number clash created duplicates; changed merging to de-duplicate by content and renumber clashing new scenes, covered by a new test.
+  - Visual passes on real screenshots: taller AI example + textarea so the parsed-preview shot fits without awkward scroll, and full-page mobile screenshots taken at content height so the fixed bottom pill doesn't sit over the timeline.
+- **Reference images:** used only for look and feel (palette, card shapes, mono times, pill navigation); no assets were copied.
+
+## Cut for time / next steps
+
+**Cut from v1**
+- No accounts, cloud sync or multi-device editing — local storage + URL snapshots cover the "anyone can open it on a phone" goal without a backend.
+- One shoot per browser (no project list) and one day per shoot.
+- No real-time collaboration; shared links are read-only snapshots, and an edit creates a local copy.
+- No native app; printing is via the browser's Print / Save as PDF.
+- On the static GitHub Pages link the helper is the on-device parser only; real AI needs the Netlify function (or any host that can run `netlify/functions/ai-parse.ts`).
+
+**Next if I had another day**
+1. Crew contact sheet (phone numbers as `tel:` links, nearest hospital/weather notes) for a more complete call sheet.
+2. Multiple days / shoot projects, plus export and re-import of JSON backups into the editor.
+3. Optional server-side share links (short URLs + latest version) with edit keys, keeping local-first as the default.
+4. PWA share-target so iOS/Android "Share to First Call" can receive pasted notes directly.
+5. Share the AI fallback chain with more free models and a circuit breaker for 429s; add a lightweight integration test against a mock OpenRouter server.
+
+## Time
+
+About **4 hours** end to end, including design, implementation, tests, screenshots, docs and deploy:
+
+| Phase | Time |
+| --- | --- |
+| Design direction, scaffolding, data model/parser | ~45 min |
+| UI components and stylesheet (mobile + desktop + print) | ~1 h 15 min |
+| AI proxy, OpenRouter racing, fallback parser, debugging timeouts | ~45 min |
+| Tests, fixes found by tests | ~35 min |
+| Icons, PWA/offline check, Playwright screenshots + visual polish | ~30 min |
+| README, deploy config, release | ~15 min |
+
+## Tech
+
+Vite 8, React 19, TypeScript 7, hand-written CSS, `lucide-react`, Fontsource Inter Variable + JetBrains Mono, `vite-plugin-pwa`; Vitest 5 + Testing Library + jsdom, `playwright-core` for icons/screenshots. Netlify Functions (v2, Web-standard Request/Response).
+
+## License
+
+MIT
