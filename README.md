@@ -4,7 +4,8 @@ A tiny call sheet for small film crews. Type in the shoot day, scenes and cast �
 
 No sign-in, no account, no database. Everything is saved in the browser, and shared links carry the whole sheet in the URL.
 
-**Live app:** [xideways12.github.io/callboard](https://xideways12.github.io/callboard/) — static build, so the helper runs with the built-in on-device parser there.
+**Live app:** [runa8147.github.io/callboard](https://runa8147.github.io/callboard/) — static build, so the helper runs with the built-in on-device parser there.
+**Source:** [github.com/Runa8147/callboard](https://github.com/Runa8147/callboard)
 **With the AI proxy (recommended):** deploy this repo to Netlify (see [Deploy](#deploy)) and add `OPENROUTER_API_KEY`; the same link then uses real AI.
 
 ## Screenshots
