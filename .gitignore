@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-ssr
+.env
+.env.*
+!.env.example
+*.local
+coverage
+.DS_Store
+.vite
+screenshots/tmp
+
+screenshots/print-check.pdf
