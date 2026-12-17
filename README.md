@@ -23,7 +23,7 @@ No sign-in, no account, no database. Everything is saved in the browser, and sha
 - **Edit in place.** Add, change and remove scenes and cast; the timeline re-sorts itself, and every change is saved to `localStorage` straight away. Clearing a filled sheet asks for confirmation first.
 - **Opens with a sample.** First visit shows a realistic sample shoot for the upcoming Saturday so the sheet is never empty; `Start blank` clears it.
 - **AI helper.** Paste a scene list or notes in plain text. The helper extracts title, date, location, call time, scenes and cast, shows a preview and only adds rows after you press **Add to sheet**. Existing rows are kept; duplicates are skipped by content; a new scene whose number clashes gets the next free number. There is a deterministic **on-device parser** as fallback, so the feature still works on a purely static host (the preview is clearly badged `On-device`).
-- **Share without a backend.** **Share** packs the sheet into a compressed base64url fragment (`#s1.…`), so the link opens read-only for anyone, with an **Edit a copy** button. There is also Web Share, native copy, and a JSON backup download.
+- **Share without a backend.** **Share** packs the whole sheet into a base64url-encoded snapshot in the URL fragment (`#s1.…`), which is never sent to a server. Anyone who opens it lands on the clean read-only Call Sheet view with Edit hidden and only **Edit a copy** offered, so crew can't accidentally change the shared view or the sheet saved on their own device. There is also Web Share, native copy, and a JSON backup download. Because a link is a snapshot, a schedule change means sending a fresh link — see [Cut for time / next steps](#cut-for-time--next-steps) for the backend next step.
 - **Print / PDF.** A dedicated print stylesheet prints just the sheet — from the call sheet view or straight from the editor — in a clean A4/Times-friendly layout.
 - **Installable PWA.** Installable on Android/desktop and Add-to-Home-Screen on iOS, with an offline app shell via a precaching service worker (`vite-plugin-pwa`), maskable icons and an install button in the Share dialog when the browser offers it.
 - **Swiss/editorial mobile-first UI.** Warm off-white background, white rounded cards, Inter + JetBrains Mono, a single orange accent, floating black pill navigation, 44px tap targets, reduced-motion support, visible focus styles and a layout that scales from 320px phones to desktop.
@@ -109,18 +109,21 @@ Checked by hand as well: Lighthouse-style PWA install/offline check against `vit
 ## Cut for time / next steps
 
 **Cut from v1**
-- No accounts, cloud sync or multi-device editing — local storage + URL snapshots cover the "anyone can open it on a phone" goal without a backend.
+- Backend database, live real-time syncing and user authentication, to stay inside the 2–4 hour scope.
+- Because the app saves to `localStorage`, edits live only in each person's own browser: a crew member opening the link can't overwrite the producer's sheet (nor anyone else's), and the producer can't push a changed schedule to them without sending a new link. A shared link is a **read-only snapshot** (`#s1.…`) that opens straight to the clean Call Sheet view with Edit hidden; only **Edit a copy** is offered, so nobody can accidentally change the shared view.
 - One shoot per browser (no project list) and one day per shoot.
-- No real-time collaboration; shared links are read-only snapshots, and an edit creates a local copy.
 - No native app; printing is via the browser's Print / Save as PDF.
 - On the static GitHub Pages link the helper is the on-device parser only; real AI needs the Netlify function (or any host that can run `netlify/functions/ai-parse.ts`).
 
 **Next if I had another day**
-1. Crew contact sheet (phone numbers as `tel:` links, nearest hospital/weather notes) for a more complete call sheet.
-2. Multiple days / shoot projects, plus export and re-import of JSON backups into the editor.
-3. Optional server-side share links (short URLs + latest version) with edit keys, keeping local-first as the default.
+1. **Server-backed sheets with capability links (the real fix for "the schedule changed").** Add a small backend such as Supabase with two unguessable URLs per shoot: a **crew read-only link** (`/sheet/<token>` — no sign-in, always pulls the latest version, view/print only) and a **secret producer edit link** (`/edit/<secret-token>` or auth for the AD). Then a call time moving from 06:00 to 07:00 updates live for everyone without resending a link, while crew still can't edit. Keep the URL snapshot and local-first mode as the zero-setup fallback.
+2. Crew contact sheet (phone numbers as `tel:` links, nearest hospital/weather notes) for a more complete call sheet.
+3. Multiple days / shoot projects, plus export and re-import of JSON backups into the editor.
 4. PWA share-target so iOS/Android "Share to First Call" can receive pasted notes directly.
 5. Share the AI fallback chain with more free models and a circuit breaker for 429s; add a lightweight integration test against a mock OpenRouter server.
+
+**One-paragraph submission answer**
+> **What I cut:** Backend database, live real-time syncing and user authentication, to stay within the 2–4 hour scope. Because it saves to `localStorage`, edits stay local to each device and can't break anyone else's sheet — but the producer also can't push a changed schedule to the crew; sharing is a read-only URL snapshot, so a schedule change means sending a new link. **What I'd do next:** Add a backend (e.g. Supabase) with separate capability links — a read-only view link for crew (no sign-in, no edit access, always the latest version) and a secret edit link/auth for the producer — so updates reach everyone live without resending a link.
 
 ## Time
 
