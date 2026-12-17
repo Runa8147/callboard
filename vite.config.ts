@@ -9,7 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
  */
 function aiDevProxy(): Plugin {
   return {
-    name: 'first-call-ai-dev-proxy',
+    name: 'callboard-ai-dev-proxy',
     configureServer(server) {
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next) => {
         const url = new URL(req.url ?? '/', 'http://localhost');
@@ -60,8 +60,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
         manifest: {
-          name: 'First Call — Call Sheet',
-          short_name: 'First Call',
+          name: 'Callboard — Call Sheet',
+          short_name: 'Callboard',
           description:
             'A tiny call sheet for small film crews. Add the shoot, scenes and cast, then share a clean time-ordered sheet.',
           theme_color: '#f3f1ec',

@@ -106,7 +106,9 @@ try {
   const source = (await page.locator('.ai-source').innerText()).trim();
   console.log(`AI helper answered via: ${source}`);
   await page.waitForTimeout(300);
-  await page.addStyleTag({ content: '.bottom-nav{visibility:hidden !important}' });
+  await page.addStyleTag({
+    content: '.bottom-nav,.topbar{visibility:hidden !important}',
+  });
   await aiCard.screenshot({ path: join(outDir, '03-ai-helper-mobile.png') });
   console.log('shot 03-ai-helper-mobile.png');
 

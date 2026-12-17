@@ -1,10 +1,10 @@
-# First Call
+# Callboard
 
-A tiny call sheet for small film crews. Type in the shoot day, scenes and cast — or paste messy notes and let the AI helper sort them out — then share a clean, time-ordered sheet that anyone can open on their phone.
+A tiny call sheet for small film crews. Type in the shoot day, scenes and cast — or paste messy notes and let the helper sort them out — then share a clean, time-ordered sheet that anyone can open on their phone.
 
 No sign-in, no account, no database. Everything is saved in the browser, and shared links carry the whole sheet in the URL.
 
-**Live app:** [xideways12.github.io/first-call](https://xideways12.github.io/first-call/) — static build, so the AI helper runs with the built-in on-device parser there.
+**Live app:** [xideways12.github.io/callboard](https://xideways12.github.io/callboard/) — static build, so the helper runs with the built-in on-device parser there.
 **With the AI proxy (recommended):** deploy this repo to Netlify (see [Deploy](#deploy)) and add `OPENROUTER_API_KEY`; the same link then uses real AI.
 
 ## Screenshots
@@ -22,8 +22,8 @@ No sign-in, no account, no database. Everything is saved in the browser, and sha
 - **A call sheet that reads at a glance.** Production name, date, location and general call sit on one card; every scene and cast call is merged into one timeline, earliest first, with mono times, black call pills and a single orange accent. Scenes and cast at the same time are ordered scenes-first.
 - **Edit in place.** Add, change and remove scenes and cast; the timeline re-sorts itself, and every change is saved to `localStorage` straight away. Clearing a filled sheet asks for confirmation first.
 - **Opens with a sample.** First visit shows a realistic sample shoot for the upcoming Saturday so the sheet is never empty; `Start blank` clears it.
-- **AI helper.** Paste a scene list or notes in plain text. The helper extracts title, date, location, call time, scenes and cast, shows a preview and only adds rows after you press **Add to sheet**. Existing rows are kept; duplicates are skipped by content; a new scene whose number clashes gets the next free number. There is a deterministic **on-device parser** as fallback, so the feature still works on a purely static host (the preview is clearly badged `On-device`).
-- **Share without a backend.** **Share** packs the whole sheet into a base64url-encoded snapshot in the URL fragment (`#s1.…`), which is never sent to a server. Anyone who opens it lands on the clean read-only Call Sheet view with Edit hidden and only **Edit a copy** offered, so crew can't accidentally change the shared view or the sheet saved on their own device. There is also Web Share, native copy, and a JSON backup download. Because a link is a snapshot, a schedule change means sending a fresh link — see [Cut for time / next steps](#cut-for-time--next-steps) for the backend next step.
+- **Notes helper.** Paste a scene list or freeform notes in plain text. The helper extracts title, date, location, call time, scenes and cast, shows a time-ordered **row-by-row preview** and only adds rows after you press **Add to sheet**. Existing rows are kept; duplicates are skipped by content; a new scene whose number clashes gets the next free number. The on-device parser handles both tidy lists (`SCENE 1 — Platform at dawn — 08:15`, `Maya Chen as Maya — 07:45`) and simple freeform notes (`Scene1 home`, scenes without times, `mayan 8:00`, `Maya Chen 7:45`, `SCENES`/`CAST` blocks). Untimed rows show as `TBC`; repeated scene numbers are combined unless their times conflict. It is a deterministic **fallback** for static hosts (badged `On-device`) so the feature still works without a backend; with the Netlify proxy, real AI models do the parsing instead.
+- **Share without a backend.** **Share** packs the whole sheet into a base64url-encoded snapshot in the URL fragment (`#s1.…`), which is never sent to a server. Anyone who opens it lands on the clean read-only Call Sheet view with Edit hidden and only **Edit a copy** offered, so crew can't accidentally change the shared view or the sheet saved on their own device. There is also Web Share, native copy, and a JSON backup download. If title, date, location or general call are still blank, the Share dialog shows a gentle **non-blocking warning** that crew will see placeholders like "Untitled shoot" — sharing is never blocked. Because a link is a snapshot, a schedule change means sending a fresh link — see [Cut for time / next steps](#cut-for-time--next-steps) for the backend next step.
 - **Print / PDF.** A dedicated print stylesheet prints just the sheet — from the call sheet view or straight from the editor — in a clean A4/Times-friendly layout.
 - **Installable PWA.** Installable on Android/desktop and Add-to-Home-Screen on iOS, with an offline app shell via a precaching service worker (`vite-plugin-pwa`), maskable icons and an install button in the Share dialog when the browser offers it.
 - **Swiss/editorial mobile-first UI.** Warm off-white background, white rounded cards, Inter + JetBrains Mono, a single orange accent, floating black pill navigation, 44px tap targets, reduced-motion support, visible focus styles and a layout that scales from 320px phones to desktop.
@@ -43,7 +43,7 @@ The Vite dev server mounts the same serverless handler used in production at `/a
 | `npm run dev` | Vite dev server + local AI proxy + PWA dev service worker |
 | `npm run build` | Type-check and build the production bundle to `dist/` |
 | `npm run preview` | Serve the production build (useful for checking the installed PWA and offline mode) |
-| `npm test` | Vitest + Testing Library suite (45 tests) |
+| `npm test` | Vitest + Testing Library suite (56 tests) |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run icons` | Regenerate PWA icons and the Open Graph image from `scripts/make-icons.mjs` |
 | `npm run shots` | Regenerate `screenshots/*.png` with Playwright (Chromium) |
@@ -76,15 +76,16 @@ browser ──POST /api/ai-parse──▶ Netlify Function (or Vite dev middlewa
 npm test
 ```
 
-45 tests across 7 files:
+56 tests across 8 files:
 
 - `time.test.ts` — 12/24h formatting, validation, sorting, ISO-date formatting without timezone drift, upcoming-Saturday sample date.
 - `shoot.test.ts` — timeline ordering, scene numbering, untrusted-data normalisation, merge/duplicate/renumber logic.
-- `parse.test.ts` — local parser for headers, sections, freeform lines, 12/24h times, several date formats, LLM alias normalisation, JSON extraction.
+- `parse.test.ts` — on-device parser for headers, sections, tidy and freeform lines (`Scene1 home`, untimed scenes, `mayan 8:00` cast calls, repeated scene numbers), 12/24h times, several date formats, LLM alias normalisation, JSON extraction.
 - `share.test.ts` — share link round-trip including unicode, damaged/oversized fragment rejection.
+- `storage.test.ts` — local save round-trip, migration from the old `first-call` storage key, unreadable data.
 - `ai.test.ts` — client posts to our proxy with no key in headers, falls back on 503/404/empty/HTML, handles aborts.
 - `ai-handler.test.ts` — serverless handler: validation (405/400/413), 503 without key, **paid models rejected**, free-model allowlist, low reasoning, no key leakage, friendly 502 when all models fail.
-- `App.test.tsx` — renders the ordered sample sheet, adds a scene through the editor and checks it lands in the right time slot, builds/copies a share link and closes with Escape, opens shared links read-only and copies them to the editor.
+- `App.test.tsx` — renders the ordered sample sheet, adds a scene through the editor and checks it lands in the right time slot, parses freeform notes on-device with a row preview before adding, builds/copies a share link and closes with Escape, warns when header details are missing, opens shared links read-only and copies them to the editor.
 
 Checked by hand as well: Lighthouse-style PWA install/offline check against `vite preview` (service worker active and controlled, sheet renders offline with the network disabled), AI proxy called end-to-end through the Vite dev middleware with real OpenRouter free models, and the print stylesheet inspected via the generated PDF.
 
@@ -104,6 +105,7 @@ Checked by hand as well: Lighthouse-style PWA install/offline check against `vit
   - `parseDateText('2026-02-30')` rolled over to March via JS `Date` and `Lunch is at 13:00` was mis-read as cast (`is` treated as `as`); both were caught by tests and fixed in `src/lib/parse.ts`.
   - Re-pasting notes after a scene-number clash created duplicates; changed merging to de-duplicate by content and renumber clashing new scenes, covered by a new test.
   - Visual passes on real screenshots: taller AI example + textarea so the parsed-preview shot fits without awkward scroll, and full-page mobile screenshots taken at content height so the fixed bottom pill doesn't sit over the timeline.
+  - After testing freeform notes like `Scene1 home / mayan 8:00 / Scene 2 …` on the static link, the on-device parser failed because every line needed a time and a type cue. Rewrote it to accept untimed scene lines, combined repeated scene numbers, infer simple name-and-time cast lines, and added the row preview so its guesses are visible before adding; also added the share warning for missing header fields. Renamed the app to Callboard (with a storage-key migration so sheets saved under the old name survive).
 - **Reference images:** used only for look and feel (palette, card shapes, mono times, pill navigation); no assets were copied.
 
 ## Cut for time / next steps
@@ -119,7 +121,7 @@ Checked by hand as well: Lighthouse-style PWA install/offline check against `vit
 1. **Server-backed sheets with capability links (the real fix for "the schedule changed").** Add a small backend such as Supabase with two unguessable URLs per shoot: a **crew read-only link** (`/sheet/<token>` — no sign-in, always pulls the latest version, view/print only) and a **secret producer edit link** (`/edit/<secret-token>` or auth for the AD). Then a call time moving from 06:00 to 07:00 updates live for everyone without resending a link, while crew still can't edit. Keep the URL snapshot and local-first mode as the zero-setup fallback.
 2. Crew contact sheet (phone numbers as `tel:` links, nearest hospital/weather notes) for a more complete call sheet.
 3. Multiple days / shoot projects, plus export and re-import of JSON backups into the editor.
-4. PWA share-target so iOS/Android "Share to First Call" can receive pasted notes directly.
+4. PWA share-target so iOS/Android "Share to Callboard" can receive pasted notes directly.
 5. Share the AI fallback chain with more free models and a circuit breaker for 429s; add a lightweight integration test against a mock OpenRouter server.
 
 **One-paragraph submission answer**
@@ -127,7 +129,7 @@ Checked by hand as well: Lighthouse-style PWA install/offline check against `vit
 
 ## Time
 
-About **4 hours** end to end, including design, implementation, tests, screenshots, docs and deploy:
+About **4¾ hours** end to end, including design, implementation, tests, screenshots, docs, deploy and a post-testing pass:
 
 | Phase | Time |
 | --- | --- |
@@ -137,6 +139,7 @@ About **4 hours** end to end, including design, implementation, tests, screensho
 | Tests, fixes found by tests | ~35 min |
 | Icons, PWA/offline check, Playwright screenshots + visual polish | ~30 min |
 | README, deploy config, release | ~15 min |
+| Post-testing pass: freeform parser, row preview, share warning, Callboard rename | ~40 min |
 
 ## Tech
 

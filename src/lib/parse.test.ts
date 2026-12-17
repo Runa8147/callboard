@@ -98,6 +98,101 @@ We will see how the light is.`);
     expect(parsed.cast).toEqual([{ name: 'Maya Chen', character: 'Maya', time: '07:45' }]);
   });
 
+  it('parses freeform notes with untimed scene lines and a bare name with a time', () => {
+    const parsed = parseLocally(`Scene1 home
+mayan 8:00
+Scene 1 normal country side dogs cats old man Ousep
+Scene 2 arun on bike ridig to old mans house`);
+
+    expect(parsed.scenes).toEqual([
+      {
+        number: '01',
+        description: 'home — normal country side dogs cats old man Ousep',
+        time: '',
+      },
+      { number: '02', description: 'arun on bike ridig to old mans house', time: '' },
+    ]);
+    expect(parsed.cast).toEqual([{ name: 'mayan', character: '', time: '08:00' }]);
+  });
+
+  it('accepts scene prefixes without spaces, punctuation, or a time', () => {
+    expect(parseLocally('Scene1 home').scenes).toEqual([
+      { number: '01', description: 'home', time: '' },
+    ]);
+    expect(parseLocally('SC2: kitchen argument').scenes).toEqual([
+      { number: '02', description: 'kitchen argument', time: '' },
+    ]);
+    expect(parseLocally('Shot 12A - rooftop, dawn - 6:05am').scenes).toEqual([
+      { number: '12A', description: 'rooftop, dawn', time: '06:05' },
+    ]);
+  });
+
+  it('keeps repeated scene numbers together unless their times conflict', () => {
+    const merged = parseLocally(`Scene 1 home
+Scene 1 — kitchen argument — 09:00`);
+    expect(merged.scenes).toEqual([
+      { number: '01', description: 'home — kitchen argument', time: '09:00' },
+    ]);
+
+    const split = parseLocally(`Scene 1 home — 08:00
+Scene 1 kitchen argument — 10:00`);
+    expect(split.scenes).toEqual([
+      { number: '01', description: 'home', time: '08:00' },
+      { number: '02', description: 'kitchen argument', time: '10:00' },
+    ]);
+
+    const tripled = parseLocally(`Scene 1 home — 08:00
+Scene 1 kitchen — 10:00
+Scene 1 garden — 12:00`);
+    expect(tripled.scenes.map((scene) => scene.number)).toEqual(['01', '02', '03']);
+  });
+
+  it('reads simple name-and-time cast lines and keeps descriptive timed lines as scenes', () => {
+    const parsed = parseLocally(`Maya Chen 7:45
+mayan 8:00
+Rooftop standoff 06:45
+Drone shot over the river 10:00
+Lunch is at 13:00`);
+    expect(parsed.cast).toEqual([
+      { name: 'Maya Chen', character: '', time: '07:45' },
+      { name: 'mayan', character: '', time: '08:00' },
+    ]);
+    expect(parsed.scenes).toEqual([
+      { number: '01', description: 'Rooftop standoff', time: '06:45' },
+      { number: '02', description: 'Drone shot over the river', time: '10:00' },
+    ]);
+  });
+
+  it('accepts untimed lines inside sections and ignores untimed prose', () => {
+    const parsed = parseLocally(`Scenes
+Opening wide
+Kitchen argument
+
+Cast
+Maya Chen as Maya
+Jonah Reed
+
+Everyone meet at the pub. Bring warm coats.`);
+    expect(parsed.scenes).toEqual([
+      { number: '01', description: 'Opening wide', time: '' },
+      { number: '02', description: 'Kitchen argument', time: '' },
+    ]);
+    expect(parsed.cast).toEqual([
+      { name: 'Maya Chen', character: 'Maya', time: '' },
+      { name: 'Jonah Reed', character: '', time: '' },
+    ]);
+  });
+
+  it('handles a Cast: prefix and timed as-lines without sections', () => {
+    const parsed = parseLocally(`Cast: Maya Chen as Maya — 07:45
+Theo Marsh (Eli) 07:30`);
+    expect(parsed.scenes).toEqual([]);
+    expect(parsed.cast).toEqual([
+      { name: 'Maya Chen', character: 'Maya', time: '07:45' },
+      { name: 'Theo Marsh', character: 'Eli', time: '07:30' },
+    ]);
+  });
+
   it('numbers scene lines without numbers inside a scenes block', () => {
     const parsed = parseLocally(`Scenes
 Platform at dawn — 08:15

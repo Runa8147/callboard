@@ -31,8 +31,8 @@ describe('share links', () => {
 
   it('builds a URL from the current page and replaces an old hash', () => {
     const shoot = sampleShoot(new Date(2026, 11, 17));
-    const url = buildShareUrl(shoot, 'https://example.com/first-call/?utm=1#old');
-    expect(url.startsWith('https://example.com/first-call/?utm=1#s1.')).toBe(true);
+    const url = buildShareUrl(shoot, 'https://example.com/callboard/?utm=1#old');
+    expect(url.startsWith('https://example.com/callboard/?utm=1#s1.')).toBe(true);
     const hash = url.slice(url.indexOf('#'));
     expect(readShareHash(hash)?.title).toBe('The Long Way Home');
   });

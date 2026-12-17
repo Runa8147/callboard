@@ -102,7 +102,7 @@ async function askModel(
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'X-Title': 'First Call',
+        'X-Title': 'Callboard',
       },
       body: JSON.stringify({
         model,

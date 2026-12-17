@@ -20,11 +20,11 @@ export function TopBar({ mode, onMode, readOnly, onShare, onPrint, onEditCopy }:
           type="button"
           className="wordmark"
           onClick={() => onMode('sheet')}
-          aria-label="First Call — open the call sheet"
+          aria-label="Callboard — open the call sheet"
         >
           <Logo size={24} />
           <span className="wordmark-text">
-            First Call
+            Callboard
             <span className="wordmark-sub">Call sheets</span>
           </span>
         </button>

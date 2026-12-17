@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Link2, Printer, Share2, X } from 'lucide-react';
+import { AlertCircle, Check, Copy, Download, Link2, Printer, Share2, X } from 'lucide-react';
 import { buildShareUrl } from '../lib/share';
 import { formatDateParts } from '../lib/time';
 import type { Shoot } from '../lib/types';
@@ -78,6 +78,16 @@ export function ShareDialog({
 
   if (!open) return null;
 
+  const missing: string[] = [];
+  if (!shoot.title.trim()) missing.push('title');
+  if (!shoot.date) missing.push('date');
+  if (!shoot.location.trim()) missing.push('location');
+  if (!shoot.callTime) missing.push('general call');
+  const missingText =
+    missing.length <= 1
+      ? (missing[0] ?? '')
+      : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`;
+
   async function copyLink() {
     try {
       if (navigator.clipboard?.writeText) {
@@ -117,7 +127,7 @@ export function ShareDialog({
     const href = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = href;
-    anchor.download = `first-call-${shoot.date || 'sheet'}.json`;
+    anchor.download = `callboard-${shoot.date || 'sheet'}.json`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -153,6 +163,17 @@ export function ShareDialog({
           The whole sheet travels inside this link. Anyone can open it on their phone — no sign-in, no
           account.
         </p>
+
+        {missing.length > 0 && (
+          <p className="share-warning" role="note">
+            <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
+            <span>
+              <strong>Missing {missingText}.</strong> Crew links will show placeholders like “Untitled
+              shoot” and “--:--”. You can still share and fill {missing.length === 1 ? 'it' : 'them'} in
+              later.
+            </span>
+          </p>
+        )}
 
         <div className="link-row">
           <Link2 size={16} strokeWidth={1.8} aria-hidden="true" className="link-icon" />
@@ -198,7 +219,7 @@ export function ShareDialog({
         {canInstall && (
           <button type="button" className="install-btn" onClick={onInstall}>
             <Download size={15} strokeWidth={1.8} aria-hidden="true" />
-            Install First Call on this device
+            Install Callboard on this device
           </button>
         )}
 

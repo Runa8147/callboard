@@ -1,5 +1,5 @@
 /* ==========================================================================
-   First Call — a warm, Swiss-editorial call sheet
+   Callboard — a warm, Swiss-editorial call sheet
    Tokens first, then layout, components, responsive and print.
    ========================================================================== */
 
@@ -1475,6 +1475,57 @@ svg {
   color: rgba(255, 255, 255, 0.64);
 }
 
+.ai-rows {
+  display: grid;
+  gap: 5px;
+  margin: 11px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-row {
+  display: grid;
+  grid-template-columns: 62px auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.055);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ai-row-time {
+  color: #ff9b7b;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.ai-row-kind {
+  color: rgba(255, 255, 255, 0.52);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ai-row-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.ai-row-more {
+  padding: 2px 9px 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
 .ai-note {
   margin: 8px 0 0;
   font-size: 12px;
@@ -1723,6 +1774,31 @@ svg {
   border-radius: 14px;
   background: #faf9f6;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.share-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(228, 87, 43, 0.28);
+  border-radius: 12px;
+  background: rgba(228, 87, 43, 0.07);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.share-warning svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.share-warning strong {
+  font-weight: 650;
+  color: var(--ink);
 }
 
 .link-row:focus-within {

@@ -80,7 +80,7 @@ export default function App() {
     }
     function handleInstalled() {
       setInstallPrompt(null);
-      showToast('First Call is installed on this device.');
+      showToast('Callboard is installed on this device.');
     }
     window.addEventListener('beforeinstallprompt', handlePrompt);
     window.addEventListener('appinstalled', handleInstalled);
@@ -259,7 +259,7 @@ export default function App() {
         <div className="site-footer-inner">
           <span className="footer-brand">
             <Logo size={17} />
-            First Call
+            Callboard
           </span>
           <span className="footer-copy">Call sheets for small crews.</span>
           <span className="footer-meta">{readOnly ? 'Shared sheet' : 'Saved on this device'}</span>

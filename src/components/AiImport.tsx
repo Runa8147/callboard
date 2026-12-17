@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, Check, LoaderCircle, Sparkles } from 'lucide-react';
 import { parseNotes, type ParseResult } from '../lib/ai';
 import type { MergeResult } from '../lib/shoot';
+import { formatTime, timeToMinutes } from '../lib/time';
 import type { ParsedShoot, Shoot } from '../lib/types';
 
 type AiImportProps = {
@@ -10,13 +11,13 @@ type AiImportProps = {
   onViewSheet: () => void;
 };
 
-const EXAMPLE = `SCENES
-1. Rooftop standoff — 06:45
-2. The morning after — 09:15
+const PREVIEW_LIMIT = 6;
 
-CAST
-Nadia Okafor as June — 06:15
-Theo Marsh as Eli — 07:30`;
+const EXAMPLE = `Scene1 rooftop standoff — 06:45
+Nadia 6:15
+Scene 2 the morning after — 09:15
+Theo Marsh 7:30
+Scene 3 — kitchen argument`;
 
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
@@ -85,6 +86,29 @@ export function AiImport({ shoot, onApply, onViewSheet }: AiImportProps) {
     if (parsed.location && !shoot.location) willFill.push('location');
     if (parsed.callTime && !shoot.callTime) willFill.push('call time');
   }
+
+  // Show the guesses before anything reaches the sheet, in the same time order
+  // the sheet will use (untimed rows last, scenes before cast on a tie).
+  const previewRows = parsed
+    ? [
+        ...parsed.scenes.map((scene, index) => ({
+          key: `scene-${index}`,
+          kind: `Scene ${scene.number}`,
+          text: scene.description || 'Untitled scene',
+          time: scene.time,
+          order: index,
+        })),
+        ...parsed.cast.map((member, index) => ({
+          key: `cast-${index}`,
+          kind: 'Cast',
+          text: member.character ? `${member.name} as ${member.character}` : member.name,
+          time: member.time,
+          order: 1000 + index,
+        })),
+      ].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time) || a.order - b.order)
+    : [];
+  const shownRows = previewRows.slice(0, PREVIEW_LIMIT);
+  const hiddenRows = previewRows.length - shownRows.length;
 
   const skipped = applied ? applied.skippedScenes + applied.skippedCast : 0;
 
@@ -162,8 +186,21 @@ export function AiImport({ shoot, onApply, onViewSheet }: AiImportProps) {
           {willFill.length > 0 && (
             <p className="ai-preview-line">Also fills: {willFill.join(', ')}.</p>
           )}
+          {shownRows.length > 0 && (
+            <ul className="ai-rows" aria-label="Parsed preview">
+              {shownRows.map((row) => (
+                <li key={row.key} className="ai-row">
+                  <span className="ai-row-time">{row.time ? formatTime(row.time) : 'TBC'}</span>
+                  <span className="ai-row-kind">{row.kind}</span>
+                  <span className="ai-row-text">{row.text}</span>
+                </li>
+              ))}
+              {hiddenRows > 0 && <li className="ai-row-more">+{hiddenRows} more</li>}
+            </ul>
+          )}
           <p className="ai-preview-line">
-            Ready to add. Existing rows are kept and duplicates are skipped.
+            Check the rows above. Add to sheet keeps existing rows and skips duplicates; you can edit
+            anything afterwards.
           </p>
           {result.note && <p className="ai-note">{result.note}</p>}
           <div className="ai-preview-actions">

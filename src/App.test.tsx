@@ -1,11 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { encodeShare } from './lib/share';
-import { sampleShoot } from './lib/shoot';
+import { emptyShoot, sampleShoot } from './lib/shoot';
+import { writeStoredShoot } from './lib/storage';
 
-describe('First Call app', () => {
+describe('Callboard app', () => {
   it('opens on a time-ordered sample call sheet', () => {
     render(<App />);
 
@@ -56,12 +57,62 @@ describe('First Call app', () => {
     const link = screen.getByLabelText('Share link') as HTMLInputElement;
     expect(link.value).toContain('#s1.');
     expect(link.value.startsWith(window.location.origin)).toBe(true);
+    expect(screen.queryByText(/Missing title/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^copy$/i }));
     expect(screen.getByRole('button', { name: /copied/i })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('warns before sharing a sheet whose header details are still empty', async () => {
+    const user = userEvent.setup();
+    writeStoredShoot(emptyShoot());
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /^share$/i }));
+    const warning = screen.getByRole('note');
+    expect(warning).toHaveTextContent('Missing title, date, location and general call.');
+    expect(warning).toHaveTextContent('Untitled shoot');
+    // The link is still available — this is a nudge, not a block.
+    expect((screen.getByLabelText('Share link') as HTMLInputElement).value).toContain('#s1.');
+  });
+
+  it('parses freeform notes on-device, shows the rows before adding, then adds them', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('not found', { status: 404 }));
+    render(<App />);
+
+    await user.click(screen.getAllByRole('button', { name: /^edit$/i })[0]);
+    await user.click(screen.getByRole('button', { name: /try an example/i }));
+    await user.click(screen.getByRole('button', { name: /parse with ai/i }));
+
+    const preview = await screen.findByRole('list', { name: 'Parsed preview' });
+    const rows = within(preview)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent ?? '');
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toContain('6:15');
+    expect(rows[0]).toContain('Cast');
+    expect(rows[0]).toContain('Nadia');
+    expect(rows[1]).toContain('6:45');
+    expect(rows[1]).toContain('Scene 01');
+    expect(rows[1]).toContain('rooftop standoff');
+    expect(rows[4]).toContain('TBC');
+    expect(rows[4]).toContain('Scene 03');
+    expect(rows[4]).toContain('kitchen argument');
+    expect(screen.getByText(/parsed on this device/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /add to sheet/i }));
+    expect(screen.getByText(/Added 3 scenes and 2 cast members/i)).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: /view the call sheet/i })[0]);
+    const sheetRows = screen.getAllByRole('listitem').map((row) => row.textContent ?? '');
+    expect(sheetRows.some((text) => text.includes('Nadia') && text.includes('6:15'))).toBe(true);
+    expect(sheetRows.some((text) => text.includes('kitchen argument'))).toBe(true);
+    // New scene numbers 01–03 clash with the sample sheet, so they get moved up.
+    expect(sheetRows.some((text) => text.includes('Scene 05') && text.includes('rooftop standoff'))).toBe(true);
   });
 
   it('opens a shared link read-only and copies it into the editor', async () => {

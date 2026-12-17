@@ -73,7 +73,7 @@ export function SheetView({ shoot, isSample, readOnly = false, onEdit, onLoadSam
           Nothing called yet.
         </h1>
         <p className="empty-copy">
-          Add the shoot day, a few scenes and who is needed. First Call sorts it all into one clean
+          Add the shoot day, a few scenes and who is needed. Callboard sorts it all into one clean
           sheet, in time order.
         </p>
         <div className="empty-actions">
@@ -168,7 +168,7 @@ export function SheetView({ shoot, isSample, readOnly = false, onEdit, onLoadSam
       <p className="sheet-updated no-print">Updated {timeAgo(shoot.updatedAt) || 'just now'}</p>
 
       <footer className="print-footer print-only">
-        <span>First Call · call sheet</span>
+        <span>Callboard · call sheet</span>
         <span>Times are local. Check in with the 1st AD on arrival.</span>
       </footer>
     </div>

@@ -87,7 +87,7 @@ const ogHtml = `<!doctype html>
   <div class="top">
     <div class="brand">
       <svg width="44" height="44" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#141414"/><g fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round"><path d="M112 206h288"/><path d="M156 142l58 64M246 142l58 64M336 142l58 64"/><path d="M130 300h146"/><path d="M130 366h96"/></g><circle cx="368" cy="336" r="36" fill="#E4572B"/></svg>
-      <div><strong>First Call</strong><span>Call sheets</span></div>
+      <div><strong>Callboard</strong><span>Call sheets</span></div>
     </div>
   </div>
   <h1>Call sheets,<br/>without the<br/>paperwork<em>.</em></h1>

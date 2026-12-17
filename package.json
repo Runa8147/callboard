@@ -1,9 +1,9 @@
 {
-  "name": "first-call",
+  "name": "callboard",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "First Call — a tiny call sheet app for small film crews.",
+  "description": "Callboard — a tiny call sheet app for small film crews.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
