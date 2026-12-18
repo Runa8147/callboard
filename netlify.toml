@@ -5,6 +5,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # The key is only read server-side by netlify/functions/ai-parse.ts and never
+  # bundled into the client build; stop secrets scanning from failing the deploy.
+  SECRETS_SCAN_OMIT_KEYS = "OPENROUTER_API_KEY"
 
 [functions]
   node_bundler = "esbuild"

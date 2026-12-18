@@ -44,7 +44,7 @@ The Vite dev server mounts the same serverless handler used in production at `/a
 | `npm run dev` | Vite dev server + local AI proxy + PWA dev service worker |
 | `npm run build` | Type-check and build the production bundle to `dist/` |
 | `npm run preview` | Serve the production build (useful for checking the installed PWA and offline mode) |
-| `npm test` | Vitest + Testing Library suite (56 tests) |
+| `npm test` | Vitest + Testing Library suite (57 tests) |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run icons` | Regenerate PWA icons and the Open Graph image from `scripts/make-icons.mjs` |
 | `npm run shots` | Regenerate `screenshots/*.png` with Playwright (Chromium) |
@@ -59,7 +59,7 @@ browser ──POST /api/ai-parse──▶ Netlify Function (or Vite dev middlewa
 
 - `src/lib/ai.ts` calls our own `/api/ai-parse` with `{ text }`. It never sees or sends an API key.
 - `netlify/functions/ai-parse.ts` is a standard `Request → Response` handler, reused by Vite in dev through `ssrLoadModule`.
-- **Free models only.** Models are raced via `Promise.any` (up to two at once): `OPENROUTER_MODEL` if it is free, plus `z-ai/glm-5.3:free` and `google/gemma-4-26b-a4b-it:free` as fallbacks. Any model ID that doesn't end in `:free` (or is exactly `openrouter/free`) is ignored, even if set in env. Reasoning is capped with `reasoning: { effort: 'low' }`, which cut response time from ~13–18s (timeouts) to ~2–4s for the free reasoning models.
+- **Free models only.** Models are raced via `Promise.any` in waves of three (12s deadline each): `OPENROUTER_MODEL` if it is free, then the built-in fallbacks `nvidia/nemotron-3.5-lightning:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`, `nvidia/nemotron-3.5-super-vl:free` and finally `openrouter/free`. Any model ID that doesn't end in `:free` (or is exactly `openrouter/free`) is ignored, even if set in env. Reasoning is capped with `reasoning: { max_tokens: 128 }`: `effort: 'low'` was not enough for some free reasoning models, which burned the whole 1500-token budget on thinking and returned no content. The token cap keeps real AI responses around ~2–4s.
 - **Abuse limits.** Method/body validation, 6000-character input cap, and a best-effort in-memory rate limit of 12 requests/minute per IP.
 - **Never leaks the key.** The key lives only in the server environment (gitignored `.env` locally, Netlify environment variables in production). The client bundle contains no key and error messages are generic; upstream errors are logged server-side without secrets.
 - **Graceful fallback.** If the proxy is missing (GitHub Pages, offline), rate-limited or the model returns nothing usable, `src/lib/parse.ts` parses the notes deterministically on-device and the UI says so.
@@ -67,7 +67,7 @@ browser ──POST /api/ai-parse──▶ Netlify Function (or Vite dev middlewa
 
 ### Deploy
 
-**Netlify (full app, AI helper enabled):** connect the repo or drag the folder in. `netlify.toml` sets the build command (`npm run build`), publish directory (`dist`), functions directory and the `/api/ai-parse` redirect. Add `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`) in Site configuration → Environment variables. `public/_headers` adds CSP and other security headers.
+**Netlify (full app, AI helper enabled):** connect the repo or drag the folder in. `netlify.toml` sets the build command (`npm run build`), publish directory (`dist`), functions directory and the `/api/ai-parse` redirect. Add `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`) in Site configuration → Environment variables, available to builds and functions (not scoped to build only), then redeploy so the function picks it up. If the variable is missing the app still works and falls back to the on-device parser. Keep `.env` out of the repo and any uploaded folder; `SECRETS_SCAN_OMIT_KEYS = "OPENROUTER_API_KEY"` in `netlify.toml` prevents Netlify's scanner from failing the build, since the key is only read server-side and never bundled into `dist`. `public/_headers` adds CSP and other security headers.
 
 **GitHub Pages (static, no key needed):** pushing to `main` runs `.github/workflows/deploy.yml` (tests → build → deploy `dist`). On this host `/api/ai-parse` does not exist, so the helper automatically uses the on-device parser. Relative `base: './'` keeps assets, the manifest and the service worker working from a project subpath.
 
@@ -77,7 +77,7 @@ browser ──POST /api/ai-parse──▶ Netlify Function (or Vite dev middlewa
 npm test
 ```
 
-56 tests across 8 files:
+57 tests across 8 files:
 
 - `time.test.ts` — 12/24h formatting, validation, sorting, ISO-date formatting without timezone drift, upcoming-Saturday sample date.
 - `shoot.test.ts` — timeline ordering, scene numbering, untrusted-data normalisation, merge/duplicate/renumber logic.
@@ -100,9 +100,9 @@ Checked by hand as well: Lighthouse-style PWA install/offline check against `vit
 ## AI tools used (honest disclosure)
 
 - **Coding agent:** most of the code, tests, copy and these docs were written with **OpenCode** running a coding model (DeepSeek V4.1 Flash) from a product brief, with the UI reference images as design direction. I set the architecture, reviewed output, checked every screenshot, and iterated on the result.
-- **Product AI:** the in-app helper uses **OpenRouter free models only** (`z-ai/glm-5.3:free`, with `google/gemma-4-26b-a4b-it:free` as fallback; free `nvidia/nemotron-3-ultra-550b-a55b:free` was tested while building).
+- **Product AI:** the in-app helper uses **OpenRouter free models only** (`nvidia/nemotron-3.5-lightning:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`, `nvidia/nemotron-3.5-super-vl:free`, with `openrouter/free` as the last fallback).
 - **What I fixed by hand after testing:**
-  - Free reasoning models were blowing past a 9s deadline (13–18s) — adding `reasoning: { effort: 'low' }` and racing two models brought real AI responses to ~2–4s.
+  - Free reasoning models were blowing past a 9s deadline (13–18s) — capping reasoning (`max_tokens: 128`) and racing free models brought real AI responses to ~2–4s. The original hardcoded `z-ai/glm-5.3:free` / `google/gemma-4-26b-a4b-it:free` pair both started returning upstream 429s, so the fallback list now uses several working free models and spills over to a second wave if the first is rate-limited.
   - `parseDateText('2026-02-30')` rolled over to March via JS `Date` and `Lunch is at 13:00` was mis-read as cast (`is` treated as `as`); both were caught by tests and fixed in `src/lib/parse.ts`.
   - Re-pasting notes after a scene-number clash created duplicates; changed merging to de-duplicate by content and renumber clashing new scenes, covered by a new test.
   - Visual passes on real screenshots: taller AI example + textarea so the parsed-preview shot fits without awkward scroll, and full-page mobile screenshots taken at content height so the fixed bottom pill doesn't sit over the timeline.

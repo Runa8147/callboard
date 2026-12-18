@@ -14,9 +14,15 @@ const MAX_NOTES_LENGTH = 6000;
 const UPSTREAM_DEADLINE_MS = 12_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 12;
+const MODELS_PER_WAVE = 3;
 
 /** Only free models are allowed; OPENROUTER_MODEL can pick another free one. */
-const FREE_MODEL_FALLBACKS = ['z-ai/glm-5.3:free', 'google/gemma-4-26b-a4b-it:free'];
+const FREE_MODEL_FALLBACKS = [
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'openrouter/free',
+];
 
 const SYSTEM_PROMPT = `You turn messy production notes into a call sheet. Return ONLY a JSON object, no markdown, with this exact shape:
 {
@@ -77,13 +83,15 @@ function allowRequest(key: string): boolean {
   return true;
 }
 
+function isFreeModel(model: string): boolean {
+  return model.endsWith(':free') || model === 'openrouter/free';
+}
+
 function freeModels(): string[] {
   const requested = (process.env.OPENROUTER_MODEL ?? '').trim();
   const candidates = [requested, ...FREE_MODEL_FALLBACKS];
-  const allowed = candidates.filter(
-    (model) => model && (model.endsWith(':free') || model === 'openrouter/free'),
-  );
-  return [...new Set(allowed)].slice(0, 2);
+  const allowed = candidates.filter((model) => model && isFreeModel(model));
+  return [...new Set(allowed)];
 }
 
 type ModelAttempt =
@@ -112,8 +120,9 @@ async function askModel(
         ],
         temperature: 0.1,
         max_tokens: 1500,
-        // Free reasoning models are much faster with a short thinking budget.
-        reasoning: { effort: 'low' },
+        // Cap thinking tokens: "effort: low" still let some free reasoning
+        // models burn the whole 1500-token budget and return no content.
+        reasoning: { max_tokens: 128 },
         response_format: { type: 'json_object' },
       }),
       signal,
@@ -140,27 +149,39 @@ async function askModel(
   }
 }
 
-async function parseWithAi(notes: string, apiKey: string): Promise<ParsedShoot> {
-  const models = freeModels();
-  if (models.length === 0) throw new Error('No free model configured.');
-
-  // Race up to two free models so a single rate-limited provider doesn't stall
-  // the helper. Promise.any returns as soon as one model succeeds.
+async function raceModels(
+  models: string[],
+  apiKey: string,
+  notes: string,
+): Promise<ParsedShoot> {
+  // Race free models so one rate-limited or stalled provider doesn't sink the
+  // helper. Promise.any returns as soon as one model succeeds.
   const attempts = models.map(async (model) => {
     const attempt = await askModel(model, apiKey, notes, AbortSignal.timeout(UPSTREAM_DEADLINE_MS));
     if (!attempt.ok) {
       console.warn(`[ai-parse] ${model} failed: ${attempt.reason}`);
       throw new Error(attempt.reason);
     }
-    return attempt;
+    return attempt.parsed;
   });
+  return Promise.any(attempts);
+}
 
-  try {
-    const winner = await Promise.any(attempts);
-    return winner.parsed;
-  } catch {
-    throw new Error('All models failed.');
+async function parseWithAi(notes: string, apiKey: string): Promise<ParsedShoot> {
+  const models = freeModels();
+  if (models.length === 0) throw new Error('No free model configured.');
+
+  // Try small waves so a busy wave spills over to the next batch of free
+  // models without firing every request at once.
+  for (let index = 0; index < models.length; index += MODELS_PER_WAVE) {
+    const wave = models.slice(index, index + MODELS_PER_WAVE);
+    try {
+      return await raceModels(wave, apiKey, notes);
+    } catch {
+      // Every model in this wave failed; try the next wave if there is one.
+    }
   }
+  throw new Error('All models failed.');
 }
 
 export default async function handler(request: Request): Promise<Response> {
